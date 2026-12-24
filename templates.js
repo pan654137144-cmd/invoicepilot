@@ -1,7 +1,7 @@
 const SITE = {
   name: 'InvoicePilot',
   tagline: 'Free 2026 Invoice, Quote, Receipt & Export Document Suite',
-  domain: 'https://invoice.sellerfeepilot.com',
+    domain: 'https://freeinvoicepilot.com',
   year: 2026,
   description:
     'Create professional PDF invoices, quotes, payment receipts, commercial export invoices, purchase orders, timesheets, and packing slips in seconds. 100% free, zero signup, zero watermark, e-signature & payment QR built in.',
