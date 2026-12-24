@@ -141,6 +141,9 @@ function renderLayout({ title, description, canonicalPath, activeSlug, jsonLd, b
   <script id="lang-dict" type="application/json">${JSON.stringify(LANGUAGES)}</script>
   <script src="/assets/qr.js?v=${BUILD_VER}" defer></script>
   <script src="/assets/app.js?v=${BUILD_VER}" defer></script>
+  <!-- Cloudflare Web Analytics -->
+  <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "02ad493138164a958e1698196bff8fcf"}'></script>
+  <!-- End Cloudflare Web Analytics -->
 </body>
 </html>`;
 }
