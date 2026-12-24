@@ -593,7 +593,7 @@ const TEMPLATE_VISUALS = {
   },
 };
 
-function renderTemplateDirectory(activeSlug) {
+function renderTemplateDirectory() {
   return `
     <section class="seo-section">
       <div class="seo-sec-head">
@@ -605,9 +605,8 @@ function renderTemplateDirectory(activeSlug) {
       <div class="dir-grid">
         ${TEMPLATES.map((t) => {
           const v = TEMPLATE_VISUALS[t.id] || TEMPLATE_VISUALS.freelance;
-          const isCur = activeSlug === t.slug || (activeSlug === '' && t.id === 'freelance');
           return `
-          <a href="/${t.slug}/" class="dir-card${isCur ? ' is-current' : ''}" style="--tpl-color:${t.color};--tpl-bg:${v.bg}">
+          <a href="/${t.slug}/" class="dir-card" style="--tpl-color:${t.color};--tpl-bg:${v.bg}">
             <div class="dir-preview-stage">
               <div class="mini-paper">
                 <div class="mp-bar"></div>
@@ -629,11 +628,11 @@ function renderTemplateDirectory(activeSlug) {
             <div class="dir-body">
               <div class="dir-card-top">
                 <span class="dir-icon-wrap">${v.icon}</span>
-                <span class="dir-badge">${isCur ? '✓ Active' : esc(t.badge)}</span>
+                <span class="dir-badge">${esc(t.badge)}</span>
               </div>
               <strong>${esc(t.h1)}</strong>
               <span>${esc(t.subtitle)}</span>
-              <div class="dir-foot-link">${isCur ? 'Currently editing' : 'Use template'} <span>${isCur ? '✓' : '→'}</span></div>
+              <div class="dir-foot-link">Use template <span>→</span></div>
             </div>
           </a>`;
         }).join('')}
