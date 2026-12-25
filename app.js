@@ -307,18 +307,20 @@
     tr.className = 'item-row';
     if (IS_PACKING) {
       tr.innerHTML = `
-        <td><input type="text" class="row-desc" placeholder="SKU & Item description" value="${escAttr(item.desc)}" /></td>
-        <td><input type="number" inputmode="decimal" class="row-qty" min="0" step="1" value="${item.qty}" /></td>
-        <td><input type="number" inputmode="decimal" class="row-rate" min="0" step="1" value="${item.rate}" /></td>
-        <td><input type="number" inputmode="decimal" class="row-weight" min="0" step="0.1" value="${item.weight ?? 0.5}" /></td>
+        <td class="td-desc" data-label="SKU &amp; Item"><input type="text" class="row-desc" placeholder="SKU & Item description" value="${escAttr(item.desc)}" /></td>
+        <td class="td-qty" data-label="Ordered"><input type="number" inputmode="decimal" class="row-qty" min="0" step="1" value="${item.qty}" /></td>
+        <td class="td-rate" data-label="Shipped"><input type="number" inputmode="decimal" class="row-rate" min="0" step="1" value="${item.rate}" /></td>
+        <td class="td-amt" data-label="Weight (kg)"><input type="number" inputmode="decimal" class="row-weight" min="0" step="0.1" value="${item.weight ?? 0.5}" /></td>
         <td class="td-del"><button type="button" class="row-del" title="Remove row">×</button></td>
       `;
     } else {
+      const qLbl = IS_TIMESHEET ? 'Hours' : 'Qty';
+      const rLbl = IS_TIMESHEET ? 'Hourly Rate' : 'Rate';
       tr.innerHTML = `
-        <td><input type="text" class="row-desc" placeholder="Description of service or product" value="${escAttr(item.desc)}" /></td>
-        <td><input type="number" inputmode="decimal" class="row-qty" min="0" step="any" value="${item.qty}" /></td>
-        <td><input type="number" inputmode="decimal" class="row-rate" min="0" step="any" value="${item.rate}" /></td>
-        <td class="row-amt">$0.00</td>
+        <td class="td-desc" data-label="Description"><input type="text" class="row-desc" placeholder="Description of service or product" value="${escAttr(item.desc)}" /></td>
+        <td class="td-qty" data-label="${qLbl}"><input type="number" inputmode="decimal" class="row-qty" min="0" step="any" value="${item.qty}" /></td>
+        <td class="td-rate" data-label="${rLbl}"><input type="number" inputmode="decimal" class="row-rate" min="0" step="any" value="${item.rate}" /></td>
+        <td class="td-amt row-amt" data-label="Amount">$0.00</td>
         <td class="td-del"><button type="button" class="row-del" title="Remove row">×</button></td>
       `;
     }
@@ -707,15 +709,61 @@
   // ==========================================
   // SNAPSHOT, LOCAL HISTORY DRAWER & JSON I/O
   // ==========================================
+  function inferTemplateMeta(h) {
+    const rawName = String(h.templateName || '').trim();
+    const shortLabelMap = {
+      'Freelance Invoice': 'Invoice',
+      'Standard Invoice': 'Invoice',
+      'Quote & Estimate': 'Quote',
+      'Payment Receipt': 'Receipt',
+      'Commercial Invoice': 'Commercial',
+      'Proforma Invoice': 'Proforma',
+      'Purchase Order': 'PO',
+      'Timesheet Invoice': 'Timesheet',
+      'Packing Slip': 'Packing Slip',
+      'VAT / Tax Invoice': 'VAT',
+      'VAT & GST Invoice': 'VAT',
+      'Independent Contractor Invoice': 'Contractor',
+      'Creator & Influencer Invoice': 'Creator',
+      'Consulting Invoice': 'Consulting',
+    };
+    if (rawName) {
+      return {
+        name: rawName,
+        shortName: shortLabelMap[rawName] || rawName.replace(/\s+Invoice$/i, ''),
+        color: h.templateColor || '#14532d',
+        slug: h.templateSlug || '',
+      };
+    }
+    const t = String(h.docTitle || '').toUpperCase();
+    if (t.includes('QUOTE') || t.includes('ESTIMATE')) return { name: 'Quote & Estimate', shortName: 'Quote', color: '#0f766e', slug: 'quote-estimate-generator' };
+    if (t.includes('RECEIPT')) return { name: 'Payment Receipt', shortName: 'Receipt', color: '#15803d', slug: 'payment-receipt-generator' };
+    if (t.includes('COMMERCIAL')) return { name: 'Commercial Invoice', shortName: 'Commercial', color: '#1d4ed8', slug: 'commercial-invoice-generator' };
+    if (t.includes('PROFORMA')) return { name: 'Proforma Invoice', shortName: 'Proforma', color: '#7c3aed', slug: 'proforma-invoice-generator' };
+    if (t.includes('PURCHASE')) return { name: 'Purchase Order', shortName: 'PO', color: '#334155', slug: 'purchase-order-generator' };
+    if (t.includes('TIMESHEET')) return { name: 'Timesheet Invoice', shortName: 'Timesheet', color: '#4338ca', slug: 'timesheet-invoice-generator' };
+    if (t.includes('PACKING')) return { name: 'Packing Slip', shortName: 'Packing Slip', color: '#b45309', slug: 'packing-slip-generator' };
+    if (t.includes('VAT') || t.includes('TAX')) return { name: 'VAT / Tax Invoice', shortName: 'VAT', color: '#1e40af', slug: 'vat-invoice-generator' };
+    return { name: 'Freelance Invoice', shortName: 'Invoice', color: '#14532d', slug: 'freelance-invoice-generator' };
+  }
+
   function captureSnapshot() {
     const { total, balance } = recalc();
-    const firstClientLine = (toEl.value || 'Client').split('\n')[0].trim();
+    const firstClientLine = (toEl.value || 'Untitled Client').split('\n')[0].trim() || 'Untitled Client';
+    const firstSenderLine = (fromEl.value || '').split('\n')[0].trim();
+    const currentItems = getItems();
     return {
       savedAt: new Date().toISOString(),
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      templateName: DEFAULTS.templateName || 'Invoice',
+      templateSlug: DEFAULTS.templateSlug || '',
+      templateColor: DEFAULTS.templateColor || '#14532d',
+      path: window.location.pathname,
       docTitle: docTitleEl.value,
       docNumber: docNumEl.value,
+      sender: firstSenderLine,
       client: firstClientLine,
+      itemsCount: currentItems.length,
       from: fromEl.value,
       to: toEl.value,
       issueDate: issueDateEl.value,
@@ -733,7 +781,7 @@
       accent: currentAccent,
       logo: currentLogoData,
       sig: currentSigData,
-      items: getItems(),
+      items: currentItems,
       totalFormatted: IS_PACKING ? `${document.getElementById('out-qty-shipped')?.textContent || 0} units` : fmt(total),
       balanceFormatted: fmt(balance),
     };
@@ -770,13 +818,27 @@
     [fromEl, toEl, notesEl].forEach(autoResize);
   }
 
+  let activeDraftId = null;
+  let activeDraftDocNumber = null;
+  let pendingDelete = null;
+  let pendingDeleteTimer = null;
+
+  function setDraftStatus(text, isUnsavedNotice = false) {
+    if (!sampleStatusEl) return;
+    sampleStatusEl.textContent = text;
+    sampleStatusEl.classList.toggle('is-unsaved-notice', Boolean(isUnsavedNotice));
+  }
+
   const saveHistBtn = document.getElementById('save-history-btn');
   if (saveHistBtn) {
     saveHistBtn.addEventListener('click', () => {
       const snap = captureSnapshot();
-      const hist = loadHistory().filter((x) => x.docNumber !== snap.docNumber);
+      const hist = loadHistory().filter((x) => x.docNumber !== snap.docNumber && x.id !== activeDraftId);
       hist.unshift(snap);
       saveHistory(hist);
+      activeDraftId = snap.id;
+      activeDraftDocNumber = snap.docNumber;
+      setDraftStatus(`Editing saved draft #${snap.docNumber}`, false);
       saveHistBtn.textContent = 'Saved ✓';
       setTimeout(() => (saveHistBtn.textContent = 'Save Draft'), 1500);
     });
@@ -785,75 +847,441 @@
   const drawer = document.getElementById('history-drawer');
   const backdrop = document.getElementById('history-backdrop');
   const historyListEl = document.getElementById('history-list');
+  const exportJsonBtn = document.getElementById('export-json-btn');
+  const importJsonBtn = document.getElementById('import-json-btn');
+  const importJsonInput = document.getElementById('import-json-input');
+  const backupStatusHint = document.getElementById('backup-status-hint');
+  const undoBarEl = document.getElementById('hist-undo-bar');
+  const undoTextEl = document.getElementById('hist-undo-text');
+  const undoProgressEl = document.getElementById('hist-undo-progress');
+  const undoBtnEl = document.getElementById('hist-undo-btn');
+  const undoToastEl = document.getElementById('hist-undo-toast');
+  const undoToastTextEl = document.getElementById('hist-toast-text');
+  const undoToastBtnEl = document.getElementById('hist-toast-undo-btn');
+
+  const RESUME_KEY = 'invoicepilot_resume_v1';
+
+  function resumeSnapshot(found, asDuplicate = false) {
+    if (!found) return;
+    const snap = asDuplicate
+      ? { ...found, id: '', docNumber: incrementDocNum(found.docNumber), issueDate: todayISO(0) }
+      : found;
+    const targetPath = snap.path || (snap.templateSlug ? `/${snap.templateSlug}/` : '');
+    const curPath = window.location.pathname;
+    if (targetPath && targetPath !== curPath && !(curPath === '/' && targetPath === '/freelance-invoice-generator/')) {
+      try {
+        sessionStorage.setItem(RESUME_KEY, JSON.stringify({ ...snap, _isDuplicate: asDuplicate }));
+      } catch {}
+      window.location.href = targetPath;
+      return;
+    }
+    applySnapshot(snap);
+    hasUserEdits = true;
+    if (asDuplicate) {
+      activeDraftId = null;
+      activeDraftDocNumber = null;
+      setDraftStatus(`Duplicated as #${snap.docNumber} · unsaved`, false);
+    } else {
+      activeDraftId = snap.id || null;
+      activeDraftDocNumber = snap.docNumber || null;
+      setDraftStatus(`Editing saved draft #${snap.docNumber}`, false);
+    }
+    if (typeof setSheetMode === 'function') setSheetMode('edit', false);
+    if (startBlankBtn) startBlankBtn.hidden = false;
+    if (restoreSampleBtn) restoreSampleBtn.hidden = true;
+    closeDrawer();
+    (sheetColEl || sheet).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function formatSavedTimestamp(isoStr) {
+    if (!isoStr) return '';
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const timeStr = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    if (diffMs >= 0 && diffMs < 60 * 1000) return 'Updated just now';
+    if (diffMs >= 0 && diffMs < 60 * 60 * 1000) {
+      const mins = Math.max(1, Math.floor(diffMs / 60000));
+      return `Updated ${mins} min ago`;
+    }
+    const isSameDay =
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
+    if (isSameDay) return `Updated today, ${timeStr}`;
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    const isYesterday =
+      d.getFullYear() === yest.getFullYear() &&
+      d.getMonth() === yest.getMonth() &&
+      d.getDate() === yest.getDate();
+    if (isYesterday) return `Updated yesterday, ${timeStr}`;
+    const dateStr = d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+    });
+    return `Updated ${dateStr}`;
+  }
+
+  function clearPendingUndoUI() {
+    clearTimeout(pendingDeleteTimer);
+    pendingDeleteTimer = null;
+    pendingDelete = null;
+    if (undoBarEl) undoBarEl.hidden = true;
+    if (undoToastEl) undoToastEl.hidden = true;
+    if (undoProgressEl) undoProgressEl.classList.remove('is-running');
+  }
+
+  function syncUndoVisibility() {
+    if (!pendingDelete) {
+      if (undoBarEl) undoBarEl.hidden = true;
+      if (undoToastEl) undoToastEl.hidden = true;
+      return;
+    }
+    const isDrawerOpen = drawer && drawer.classList.contains('is-open');
+    if (undoBarEl) undoBarEl.hidden = !isDrawerOpen;
+    if (undoToastEl) undoToastEl.hidden = isDrawerOpen;
+  }
+
+  function deleteHistoryItem(id) {
+    const hist = loadHistory();
+    const idx = hist.findIndex((x) => x.id === id);
+    if (idx === -1) return;
+    const removed = hist[idx];
+    const nextHist = hist.filter((x) => x.id !== id);
+    saveHistory(nextHist);
+
+    // Detach editor status if user deleted the currently-edited saved draft (zero data loss!)
+    const wasActive =
+      (activeDraftId && activeDraftId === removed.id) ||
+      (!activeDraftId && sampleStatusEl && sampleStatusEl.textContent === `Editing saved draft #${removed.docNumber}`);
+    if (wasActive) {
+      activeDraftId = null;
+      activeDraftDocNumber = null;
+      setDraftStatus(`Unsaved draft · #${removed.docNumber} removed from History`, true);
+    }
+
+    clearTimeout(pendingDeleteTimer);
+    pendingDelete = { item: removed, index: idx, wasActive };
+    const msg = `Deleted #${removed.docNumber}`;
+    if (undoTextEl) undoTextEl.textContent = msg;
+    if (undoToastTextEl) undoToastTextEl.textContent = msg;
+    if (undoProgressEl) {
+      undoProgressEl.classList.remove('is-running');
+      void undoProgressEl.offsetWidth;
+      undoProgressEl.classList.add('is-running');
+    }
+    syncUndoVisibility();
+    pendingDeleteTimer = setTimeout(() => {
+      clearPendingUndoUI();
+    }, 8000);
+    renderHistoryList();
+  }
+
+  function undoLastDelete() {
+    if (!pendingDelete) return;
+    const { item, index, wasActive } = pendingDelete;
+    const hist = loadHistory().filter((x) => x.id !== item.id);
+    const insertAt = Math.min(Math.max(0, index), hist.length);
+    hist.splice(insertAt, 0, item);
+    saveHistory(hist);
+    if (wasActive) {
+      activeDraftId = item.id;
+      activeDraftDocNumber = item.docNumber;
+      setDraftStatus(`Editing saved draft #${item.docNumber}`, false);
+    }
+    clearPendingUndoUI();
+    renderHistoryList();
+  }
+
+  undoBtnEl?.addEventListener('click', undoLastDelete);
+  undoToastBtnEl?.addEventListener('click', undoLastDelete);
 
   function renderHistoryList() {
     if (!historyListEl) return;
     const hist = loadHistory();
+    if (exportJsonBtn) exportJsonBtn.disabled = hist.length === 0;
     if (!hist.length) {
-      historyListEl.innerHTML = `<div class="hist-empty">No saved documents yet.<br/>Click <strong>Save Draft</strong> on any invoice, quote, or receipt to build your local archive.</div>`;
+      historyListEl.innerHTML = `
+        <div class="hist-empty">
+          <div>No saved documents yet.<br/>Click <strong>Save Draft</strong> on any invoice, quote, or receipt to build your local archive.</div>
+          <button type="button" class="hist-empty-restore" id="hist-empty-restore-btn">Restore Backup</button>
+        </div>`;
+      document.getElementById('hist-empty-restore-btn')?.addEventListener('click', () => {
+        importJsonInput?.click();
+      });
       return;
     }
+
+    // Only display sender on mobile if user bills under multiple entities; desktop shows full company context cleanly
+    const uniqueSenders = new Set(
+      hist.map((h) => String(h.sender || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const hasMultiSenders = uniqueSenders.size > 1;
+
     historyListEl.innerHTML = hist
-      .map(
-        (h) => `
-      <div class="hist-item" data-id="${h.id}">
-        <div class="hist-top">
-          <strong>#${escAttr(h.docNumber)} · ${escAttr(h.docTitle)}</strong>
+      .map((h) => {
+        const meta = inferTemplateMeta(h);
+        const itemCount = Array.isArray(h.items) ? h.items.length : h.itemsCount || 0;
+        const itemLabel = itemCount ? `${itemCount} ${itemCount === 1 ? 'item' : 'items'}` : '';
+        const stampBadge = h.stamp
+          ? `<span class="hist-stamp-pill">${escAttr(h.stamp)}</span>`
+          : '';
+        const tsText = formatSavedTimestamp(h.savedAt) || (h.issueDate ? `Dated ${h.issueDate}` : '');
+        const isCurrent = Boolean(activeDraftId && activeDraftId === h.id);
+
+        const senderSpan = h.sender
+          ? `<span class="${hasMultiSenders ? '' : 'hist-sender-desktop'}">${escAttr(h.sender)}${itemLabel ? '<span class="hist-sep" aria-hidden="true">·</span>' : ''}</span>`
+          : '';
+        const primaryMetaHtml =
+          senderSpan || itemLabel
+            ? `<div class="hist-meta-primary">${senderSpan}${itemLabel ? `<span>${escAttr(itemLabel)}</span>` : ''}</div>`
+            : '';
+
+        const statusOrMetaHtml = isCurrent
+          ? `<div class="hist-editing-pill"><span class="hist-editing-dot" aria-hidden="true"></span><span>Currently editing</span></div>`
+          : `<div class="hist-meta-block">${primaryMetaHtml}${tsText ? `<div class="hist-meta-time">${escAttr(tsText)}</div>` : ''}</div>`;
+
+        const fullCta = isCurrent ? 'Return to Editor' : 'Continue Editing';
+        const shortCta = isCurrent ? 'Return' : 'Edit';
+
+        return `
+      <div class="hist-item${isCurrent ? ' is-active-draft' : ''}" data-id="${h.id}">
+        <div class="hist-badge-row">
+          <div class="hist-badges-left">
+            <span class="hist-type-badge" style="--hist-c:${escAttr(meta.color)}">
+              <span class="hist-type-dot"></span>
+              <span class="hist-type-full">${escAttr(meta.name)}</span>
+              <span class="hist-type-short">${escAttr(meta.shortName || meta.name)}</span>
+            </span>
+            ${stampBadge}
+          </div>
           <span class="hist-amt">${escAttr(h.totalFormatted)}</span>
         </div>
-        <div class="hist-meta">${escAttr(h.client)} · ${escAttr(h.issueDate)}</div>
-        <div class="hist-btns">
-          <button type="button" class="mini-btn" data-act="load">Load</button>
-          <button type="button" class="mini-btn" data-act="dup">Duplicate</button>
-          <button type="button" class="mini-btn danger" data-act="del">Delete</button>
+        <div class="hist-identity">
+          <span class="hist-client-primary" title="${escAttr(h.client || 'Untitled Client')}">${escAttr(h.client || 'Untitled Client')}</span>
+          <span class="hist-docnum">#${escAttr(h.docNumber)}</span>
         </div>
-      </div>`
-      )
+        ${statusOrMetaHtml}
+        <div class="hist-btns">
+          <button type="button" class="hist-continue-btn" data-act="${isCurrent ? 'return' : 'load'}">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span class="hist-btn-full">${fullCta}</span>
+            <span class="hist-btn-short">${shortCta}</span>
+          </button>
+          <button type="button" class="mini-btn hist-dup-btn" data-act="dup">Duplicate</button>
+          <button type="button" class="hist-del-icon-btn" data-act="del" aria-label="Delete document #${escAttr(h.docNumber)}" title="Delete #${escAttr(h.docNumber)}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+          </button>
+        </div>
+      </div>`;
+      })
       .join('');
 
     historyListEl.querySelectorAll('.hist-item').forEach((card) => {
       const id = card.dataset.id;
-      card.querySelector('[data-act="load"]').addEventListener('click', () => {
+      const primaryBtn = card.querySelector('[data-act="load"], [data-act="return"]');
+      primaryBtn?.addEventListener('click', () => {
+        if (primaryBtn.dataset.act === 'return') {
+          closeDrawer(false);
+          (sheetColEl || sheet).scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
         const found = loadHistory().find((x) => x.id === id);
-        if (found) applySnapshot(found);
-        closeDrawer();
+        resumeSnapshot(found, false);
       });
       card.querySelector('[data-act="dup"]').addEventListener('click', () => {
         const found = loadHistory().find((x) => x.id === id);
-        if (found) {
-          applySnapshot({ ...found, docNumber: incrementDocNum(found.docNumber), issueDate: todayISO(0) });
-        }
-        closeDrawer();
+        resumeSnapshot(found, true);
       });
       card.querySelector('[data-act="del"]').addEventListener('click', () => {
-        saveHistory(loadHistory().filter((x) => x.id !== id));
-        renderHistoryList();
+        deleteHistoryItem(id);
       });
     });
   }
 
-  function openDrawer() {
+  let drawerOpenTimer = null;
+  let drawerCloseTimer = null;
+  let drawerHideTimer = null;
+  let drawerPinned = false;
+  let drawerOpenedAt = 0;
+  let lastFocusedBeforeDrawer = null;
+
+  function cancelDrawerTimers() {
+    clearTimeout(drawerOpenTimer);
+    clearTimeout(drawerCloseTimer);
+    clearTimeout(drawerHideTimer);
+  }
+
+  function getDrawerFocusables() {
+    if (!drawer) return [];
+    return Array.from(
+      drawer.querySelectorAll(
+        'button:not([disabled]):not([hidden]), a[href], input:not([type="hidden"]):not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])'
+      )
+    ).filter((el) => el.offsetParent !== null && !el.closest('[hidden]'));
+  }
+
+  const openHistBtn = document.getElementById('open-history-btn');
+  const closeHistBtn = document.getElementById('close-history-btn');
+
+  function openDrawer(fromHover = false) {
+    cancelDrawerTimers();
+    if (!fromHover) drawerPinned = true;
+    const wasOpen = drawer.classList.contains('is-open');
+    if (!wasOpen) {
+      drawerOpenedAt = Date.now();
+      lastFocusedBeforeDrawer = document.activeElement;
+    }
     renderHistoryList();
     drawer.hidden = false;
     backdrop.hidden = false;
+    requestAnimationFrame(() => {
+      drawer.classList.add('is-open');
+      syncUndoVisibility();
+      if (!wasOpen) {
+        if (fromHover) {
+          drawer.focus({ preventScroll: true });
+        } else {
+          (closeHistBtn || drawer).focus({ preventScroll: true });
+        }
+      }
+    });
   }
-  function closeDrawer() {
-    drawer.hidden = true;
-    backdrop.hidden = true;
-  }
-  document.getElementById('open-history-btn')?.addEventListener('click', openDrawer);
-  document.getElementById('close-history-btn')?.addEventListener('click', closeDrawer);
-  backdrop?.addEventListener('click', closeDrawer);
 
-  document.getElementById('export-json-btn')?.addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(loadHistory(), null, 2)], { type: 'application/json' });
+  function closeDrawer(restoreFocus = true) {
+    cancelDrawerTimers();
+    drawerPinned = false;
+    const wasOpen = drawer.classList.contains('is-open');
+    drawer.classList.remove('is-open');
+    backdrop.hidden = true;
+    syncUndoVisibility();
+    drawerHideTimer = setTimeout(() => {
+      if (!drawer.classList.contains('is-open')) drawer.hidden = true;
+    }, 280);
+    if (wasOpen && restoreFocus) {
+      const target = openHistBtn || lastFocusedBeforeDrawer;
+      if (target && typeof target.focus === 'function') {
+        target.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  function scheduleCloseDrawer(delay = 320) {
+    if (drawerPinned) return;
+    clearTimeout(drawerOpenTimer);
+    clearTimeout(drawerCloseTimer);
+    drawerCloseTimer = setTimeout(() => {
+      if (!drawerPinned) closeDrawer(false);
+    }, delay);
+  }
+
+  if (openHistBtn && drawer) {
+    openHistBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      drawerPinned = true;
+      openDrawer(false);
+    });
+    // Desktop hover-to-open with smooth grace bridge into drawer (click always pins drawer open)
+    openHistBtn.addEventListener('mouseenter', () => {
+      if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+      clearTimeout(drawerCloseTimer);
+      clearTimeout(drawerHideTimer);
+      if (drawer.classList.contains('is-open')) return;
+      drawerOpenTimer = setTimeout(() => openDrawer(true), 180);
+    });
+    openHistBtn.addEventListener('mouseleave', (e) => {
+      if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+      clearTimeout(drawerOpenTimer);
+      // Ignore synthetic mouseleave caused by backdrop appearing under cursor on open
+      if (drawerPinned || e.relatedTarget === backdrop || drawer.contains(e.relatedTarget)) return;
+      if (drawer.classList.contains('is-open')) scheduleCloseDrawer(360);
+    });
+    drawer.addEventListener('mouseenter', () => {
+      clearTimeout(drawerCloseTimer);
+      clearTimeout(drawerHideTimer);
+    });
+    drawer.addEventListener('pointerdown', () => {
+      // Interacting inside the drawer pins it so accidental mouse drift won't close it mid-action
+      drawerPinned = true;
+      clearTimeout(drawerCloseTimer);
+    });
+    drawer.addEventListener('mouseleave', () => {
+      if (window.matchMedia && !window.matchMedia('(hover: hover)').matches) return;
+      if (!drawerPinned) scheduleCloseDrawer(340);
+    });
+    backdrop?.addEventListener('mousemove', (e) => {
+      if (drawerPinned || !drawer.classList.contains('is-open')) return;
+      const btnRect = openHistBtn.getBoundingClientRect();
+      // If user moves pointer well away to the left of History button & drawer, close smoothly
+      if (e.clientX < btnRect.left - 28 || e.clientY > btnRect.bottom + 28) {
+        scheduleCloseDrawer(220);
+      }
+    });
+  }
+
+  closeHistBtn?.addEventListener('click', () => closeDrawer(true));
+  backdrop?.addEventListener('click', () => {
+    // If user hovered History and clicked just as hover-open fired, pin the drawer instead of closing it
+    if (!drawerPinned && Date.now() - drawerOpenedAt < 450) {
+      drawerPinned = true;
+      return;
+    }
+    closeDrawer(true);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (!drawer || !drawer.classList.contains('is-open')) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeDrawer(true);
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = getDrawerFocusables();
+      if (!focusables.length) {
+        e.preventDefault();
+        drawer.focus({ preventScroll: true });
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (!drawer.contains(active) || active === drawer) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  exportJsonBtn?.addEventListener('click', () => {
+    const hist = loadHistory();
+    if (!hist.length) return;
+    const blob = new Blob([JSON.stringify(hist, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `invoicepilot-backup-${todayISO(0)}.json`;
     a.click();
+    if (backupStatusHint) {
+      backupStatusHint.textContent = `Exported ${hist.length} ${hist.length === 1 ? 'document' : 'documents'} (.json) ✓`;
+      setTimeout(() => {
+        backupStatusHint.textContent = 'Saves or restores your local archive as a .json file';
+      }, 2600);
+    }
   });
 
-  document.getElementById('import-json-input')?.addEventListener('change', (e) => {
+  importJsonBtn?.addEventListener('click', () => {
+    importJsonInput?.click();
+  });
+
+  importJsonInput?.addEventListener('change', (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
@@ -863,8 +1291,17 @@
         if (Array.isArray(parsed)) {
           saveHistory(parsed);
           renderHistoryList();
+          if (backupStatusHint) {
+            backupStatusHint.textContent = `Restored ${parsed.length} ${parsed.length === 1 ? 'document' : 'documents'} ✓`;
+            setTimeout(() => {
+              backupStatusHint.textContent = 'Saves or restores your local archive as a .json file';
+            }, 2600);
+          }
         }
-      } catch {}
+      } catch {
+        if (backupStatusHint) backupStatusHint.textContent = 'Invalid backup file. Please choose an InvoicePilot .json backup.';
+      }
+      e.target.value = '';
     };
     reader.readAsText(file);
   });
@@ -937,6 +1374,10 @@
     applyAccent('#14532d');
     setItems(DEFAULTS.items);
     [fromEl, toEl, notesEl].forEach(autoResize);
+    activeDraftId = null;
+    activeDraftDocNumber = null;
+    hasUserEdits = false;
+    setDraftStatus('Sample data prefilled', false);
   });
 
   // ==========================================
@@ -1194,6 +1635,207 @@
     });
   }
 
+  // ==========================================
+  // EDIT / PREVIEW PDF MODE & START BLANK CONTROLS
+  // ==========================================
+  const sheetColEl = document.getElementById('sheet-col');
+  const modeSwitchEl = document.getElementById('mode-switch');
+  const sampleBarEl = document.getElementById('sample-bar');
+  const previewBadgeEl = document.getElementById('preview-badge');
+  const modeEditBtn = document.getElementById('mode-edit-btn');
+  const modePreviewBtn = document.getElementById('mode-preview-btn');
+  const startBlankBtn = document.getElementById('start-blank-btn');
+  const restoreSampleBtn = document.getElementById('restore-sample-btn');
+  const sampleStatusEl = document.getElementById('sample-status');
+  const poRowEl = document.getElementById('meta-row-po');
+  const paidRowEl = document.getElementById('row-paid');
+  const notesColEl = document.querySelector('.notes-col');
+  const sigPaperBlockEl = document.getElementById('sig-paper-block');
+
+  function syncPreviewVisibility() {
+    if (poRowEl) poRowEl.classList.toggle('preview-empty', !(poNumEl && poNumEl.value.trim()));
+    if (notesColEl) notesColEl.classList.toggle('preview-empty', !(notesEl && notesEl.value.trim()));
+    if (sigPaperBlockEl) sigPaperBlockEl.classList.toggle('preview-empty', !currentSigData);
+    if (paidRowEl) {
+      const paidNum = paidEl ? parseFloat(paidEl.value) || 0 : 0;
+      paidRowEl.classList.toggle('preview-empty', paidNum <= 0);
+    }
+    const discRow = document.getElementById('row-discount');
+    if (discRow && discountEl) discRow.classList.toggle('preview-empty', (parseFloat(discountEl.value) || 0) <= 0);
+    const taxRow = document.getElementById('row-tax');
+    if (taxRow && taxEl) taxRow.classList.toggle('preview-empty', (parseFloat(taxEl.value) || 0) <= 0);
+    const shipRow = document.getElementById('row-shipping');
+    if (shipRow && shippingEl) shipRow.classList.toggle('preview-empty', (parseFloat(shippingEl.value) || 0) <= 0);
+  }
+
+  function setSheetMode(mode, animate = true) {
+    const isPreview = mode === 'preview';
+    const wasPreview = sheet.classList.contains('is-preview');
+    if (isPreview) {
+      syncPreviewVisibility();
+      closeAllPopovers();
+    }
+    sheet.classList.toggle('is-preview', isPreview);
+    if (sheetColEl) sheetColEl.classList.toggle('is-preview-stage', isPreview);
+    if (modeSwitchEl) modeSwitchEl.classList.toggle('is-preview', isPreview);
+    if (sampleBarEl) sampleBarEl.hidden = isPreview;
+    if (previewBadgeEl) previewBadgeEl.hidden = !isPreview;
+    if (modeEditBtn) {
+      modeEditBtn.classList.toggle('active', !isPreview);
+      modeEditBtn.setAttribute('aria-checked', !isPreview ? 'true' : 'false');
+    }
+    if (modePreviewBtn) {
+      modePreviewBtn.classList.toggle('active', isPreview);
+      modePreviewBtn.setAttribute('aria-checked', isPreview ? 'true' : 'false');
+    }
+    sheet.querySelectorAll('input, textarea').forEach((el) => {
+      if (el.type === 'file') return;
+      el.readOnly = isPreview;
+      if (isPreview) el.setAttribute('tabindex', '-1');
+      else el.removeAttribute('tabindex');
+    });
+
+    if (animate && wasPreview !== isPreview) {
+      sheet.classList.remove('anim-to-preview', 'anim-to-edit');
+      void sheet.offsetWidth;
+      const cls = isPreview ? 'anim-to-preview' : 'anim-to-edit';
+      sheet.classList.add(cls);
+      setTimeout(() => sheet.classList.remove(cls), 840);
+    }
+  }
+
+  modeEditBtn?.addEventListener('click', () => setSheetMode('edit'));
+  modePreviewBtn?.addEventListener('click', () => setSheetMode('preview'));
+
+  // Keep print output 1:1 with Preview visibility even if user prints from Edit mode
+  window.addEventListener('beforeprint', syncPreviewVisibility);
+
+  // Saved company profile check (ensures Start blank NEVER wipes user's saved profile or local history!)
+  function getSavedProfile() {
+    try {
+      return JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  let sampleBackup = null;
+  let hasUserEdits = false;
+  const blankConfirmModal = document.getElementById('blank-confirm-modal');
+  const closeBlankConfirmBtn = document.getElementById('close-blank-confirm-btn');
+  const cancelBlankBtn = document.getElementById('cancel-blank-btn');
+  const confirmBlankBtn = document.getElementById('confirm-blank-btn');
+
+  function performStartBlank() {
+    sampleBackup = captureSnapshot();
+    const wasUserEdited = hasUserEdits;
+    const savedProfile = getSavedProfile();
+
+    // Preserve user's own saved company profile if present; otherwise clear sample From text
+    if (savedProfile && savedProfile.from) {
+      fromEl.value = savedProfile.from;
+    } else {
+      fromEl.value = '';
+    }
+    toEl.value = '';
+    poNumEl.value = '';
+    notesEl.value = '';
+    if (discountEl) discountEl.value = '0';
+    if (taxEl) taxEl.value = '0';
+    if (shippingEl) shippingEl.value = '0';
+    if (paidEl) paidEl.value = '0';
+
+    // Hide optional totals rows that were zeroed
+    ['row-discount', 'row-tax', 'row-shipping'].forEach((id) => {
+      const r = document.getElementById(id);
+      if (r) r.hidden = true;
+    });
+    ['toggle-discount', 'toggle-tax', 'toggle-shipping'].forEach((id) => {
+      const b = document.getElementById(id);
+      if (b) b.hidden = false;
+    });
+
+    // Clear sample items down to 1 clean blank row (preserve date, due date, currency, doc title & number!)
+    setItems([{ desc: '', qty: 1, rate: 0, weight: 0 }]);
+    [fromEl, toEl, notesEl].forEach(autoResize);
+    recalc();
+    syncPreviewVisibility();
+    hasUserEdits = false;
+    activeDraftId = null;
+    activeDraftDocNumber = null;
+
+    setDraftStatus(
+      savedProfile && savedProfile.from
+        ? 'Blank invoice ready (your saved company profile kept)'
+        : 'Blank invoice ready',
+      false
+    );
+    if (startBlankBtn) startBlankBtn.hidden = true;
+    if (restoreSampleBtn) {
+      restoreSampleBtn.textContent = wasUserEdited ? 'Undo clear' : 'Restore sample';
+      restoreSampleBtn.hidden = false;
+    }
+    setSheetMode('edit', false);
+    (savedProfile && savedProfile.from ? toEl : fromEl)?.focus();
+  }
+
+  function closeBlankModal() {
+    if (blankConfirmModal) blankConfirmModal.hidden = true;
+  }
+
+  startBlankBtn?.addEventListener('click', () => {
+    if (hasUserEdits && blankConfirmModal) {
+      blankConfirmModal.hidden = false;
+      cancelBlankBtn?.focus();
+    } else {
+      performStartBlank();
+    }
+  });
+
+  closeBlankConfirmBtn?.addEventListener('click', closeBlankModal);
+  cancelBlankBtn?.addEventListener('click', closeBlankModal);
+  blankConfirmModal?.addEventListener('click', (e) => {
+    if (e.target === blankConfirmModal) closeBlankModal();
+  });
+  confirmBlankBtn?.addEventListener('click', () => {
+    closeBlankModal();
+    performStartBlank();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && blankConfirmModal && !blankConfirmModal.hidden) closeBlankModal();
+  });
+
+  restoreSampleBtn?.addEventListener('click', () => {
+    if (sampleBackup) {
+      applySnapshot(sampleBackup);
+    } else {
+      fromEl.value = DEFAULTS.from || '';
+      toEl.value = DEFAULTS.to || '';
+      notesEl.value = DEFAULTS.notes || '';
+      setItems(DEFAULTS.items);
+      [fromEl, toEl, notesEl].forEach(autoResize);
+    }
+    recalc();
+    syncPreviewVisibility();
+    if (sampleStatusEl) sampleStatusEl.textContent = hasUserEdits ? 'Previous edits restored' : 'Sample data prefilled';
+    if (startBlankBtn) startBlankBtn.hidden = false;
+    restoreSampleBtn.hidden = true;
+  });
+
+  // Track any real user edits inside the invoice sheet so Start blank triggers safety confirmation
+  sheet.addEventListener('input', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+      hasUserEdits = true;
+      if (sampleStatusEl && (sampleStatusEl.textContent === 'Sample data prefilled' || sampleStatusEl.textContent.startsWith('Blank invoice'))) {
+        sampleStatusEl.textContent = 'Editing draft · auto-calculated locally';
+      }
+      if (startBlankBtn && startBlankBtn.hidden) {
+        startBlankBtn.hidden = false;
+      }
+      syncPreviewVisibility();
+    }
+  });
+
   // Initialize!
   setItems(DEFAULTS.items);
   loadProfile();
@@ -1202,5 +1844,29 @@
   enhanceSelect(stampSel);
   enhanceDateInput(issueDateEl);
   enhanceDateInput(dueDateEl);
+
+  // Resume cross-template draft if navigated from History drawer
+  try {
+    const pendingResume = sessionStorage.getItem(RESUME_KEY);
+    if (pendingResume) {
+      sessionStorage.removeItem(RESUME_KEY);
+      const snap = JSON.parse(pendingResume);
+      if (snap) {
+        applySnapshot(snap);
+        hasUserEdits = true;
+        if (snap._isDuplicate) {
+          activeDraftId = null;
+          activeDraftDocNumber = null;
+          setDraftStatus(`Duplicated as #${snap.docNumber} · unsaved`, false);
+        } else {
+          activeDraftId = snap.id || null;
+          activeDraftDocNumber = snap.docNumber || null;
+          setDraftStatus(`Editing saved draft #${snap.docNumber}`, false);
+        }
+      }
+    }
+  } catch {}
+
   recalc();
+  syncPreviewVisibility();
 })();

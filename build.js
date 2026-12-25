@@ -65,7 +65,7 @@ function renderLayout({ title, description, canonicalPath, activeSlug, jsonLd, b
   <link rel="icon" href="/favicon.svg?v=${BUILD_VER}" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/styles.css?v=${BUILD_VER}" />
   ${jsonLd ? `<script type="application/ld+json">${JSON.stringify(jsonLd)}</script>` : ''}
 </head>
@@ -88,20 +88,41 @@ function renderLayout({ title, description, canonicalPath, activeSlug, jsonLd, b
 
   <!-- History Slide-Over Drawer -->
   <div class="drawer-backdrop" id="history-backdrop" hidden></div>
-  <aside class="history-drawer" id="history-drawer" aria-label="Saved Document History" hidden>
+  <aside class="history-drawer" id="history-drawer" role="dialog" aria-modal="true" aria-labelledby="history-drawer-title" tabindex="-1" hidden>
     <div class="drawer-head">
       <div>
-        <h3>Saved Documents</h3>
+        <h3 id="history-drawer-title">Saved Documents</h3>
         <p>Stored 100% locally in your browser</p>
       </div>
-      <button type="button" class="drawer-close" id="close-history-btn" aria-label="Close">×</button>
+      <button type="button" class="drawer-close" id="close-history-btn" aria-label="Close saved documents">×</button>
     </div>
-    <div class="drawer-tools">
-      <button type="button" class="mini-btn" id="export-json-btn">Export JSON</button>
-      <label class="mini-btn" style="cursor:pointer">Import JSON<input type="file" id="import-json-input" accept="application/json" hidden /></label>
+    <div class="drawer-backup-bar">
+      <div class="drawer-footer-btns">
+        <button type="button" class="mini-btn drawer-backup-btn" id="export-json-btn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export Backup</span>
+        </button>
+        <button type="button" class="mini-btn drawer-backup-btn" id="import-json-btn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          <span>Restore Backup</span>
+        </button>
+        <input type="file" id="import-json-input" accept="application/json,.json" hidden />
+      </div>
+      <span class="drawer-footer-hint" id="backup-status-hint">Saves or restores your local archive as a .json file</span>
+    </div>
+    <div class="hist-undo-bar" id="hist-undo-bar" role="status" aria-live="polite" hidden>
+      <div class="hist-undo-row">
+        <span class="hist-undo-text" id="hist-undo-text">Deleted document</span>
+        <button type="button" class="hist-undo-btn" id="hist-undo-btn">Undo</button>
+      </div>
+      <div class="hist-undo-track"><div class="hist-undo-progress" id="hist-undo-progress"></div></div>
     </div>
     <div class="history-list" id="history-list"></div>
   </aside>
+  <div class="hist-undo-toast" id="hist-undo-toast" role="status" aria-live="polite" hidden>
+    <span id="hist-toast-text">Deleted document</span>
+    <button type="button" class="hist-undo-btn" id="hist-toast-undo-btn">Undo</button>
+  </div>
 
   <!-- Handwritten E-Signature Modal -->
   <div class="modal-backdrop" id="sig-modal" hidden>
@@ -125,6 +146,28 @@ function renderLayout({ title, description, canonicalPath, activeSlug, jsonLd, b
           <button type="button" class="mini-btn" id="clear-sig-canvas">Clear</button>
           <button type="button" class="btn-apply-sig" id="apply-sig-btn">Apply to Document</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Start Blank Safety Confirmation Modal -->
+  <div class="modal-backdrop" id="blank-confirm-modal" hidden>
+    <div class="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="blank-confirm-title">
+      <div class="modal-head">
+        <div class="confirm-head-left">
+          <span class="confirm-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          </span>
+          <h3 id="blank-confirm-title">Clear current edits?</h3>
+        </div>
+        <button type="button" class="drawer-close" id="close-blank-confirm-btn" aria-label="Close">×</button>
+      </div>
+      <p class="confirm-desc">
+        You have unsaved edits on this document. Starting blank will clear the current client, line items, and notes—while keeping your date, invoice number, currency, saved company profile, and History archive intact.
+      </p>
+      <div class="confirm-actions">
+        <button type="button" class="confirm-cancel-btn" id="cancel-blank-btn">Keep Editing</button>
+        <button type="button" class="confirm-danger-btn" id="confirm-blank-btn">Yes, Start Blank</button>
       </div>
     </div>
   </div>
@@ -170,7 +213,31 @@ function renderPaperWorkspace(t) {
 
   return `
     <div class="workspace" data-mode="${esc(mode)}">
-      <!-- Left: Direct-on-Paper Editable A4 Sheet -->
+      <!-- Left Column: Paper Mode Bar + Direct-on-Paper Editable A4 Sheet -->
+      <div class="sheet-col" id="sheet-col">
+        <div class="sheet-mode-bar" role="toolbar" aria-label="Document editor mode and sample controls">
+          <div class="mode-switch" id="mode-switch" role="radiogroup" aria-label="Editor Mode">
+            <span class="mode-slider" aria-hidden="true"></span>
+            <button type="button" class="mode-tab active" id="mode-edit-btn" role="radio" aria-checked="true" data-mode="edit">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              <span>Edit</span>
+            </button>
+            <button type="button" class="mode-tab" id="mode-preview-btn" role="radio" aria-checked="false" data-mode="preview">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Preview</span>
+            </button>
+          </div>
+          <div class="sample-bar" id="sample-bar">
+            <span class="sample-status" id="sample-status">Sample data prefilled</span>
+            <button type="button" class="sample-action-btn" id="start-blank-btn">Start blank</button>
+            <button type="button" class="sample-action-btn is-subtle" id="restore-sample-btn" hidden>Restore sample</button>
+          </div>
+          <div class="preview-badge" id="preview-badge" hidden>
+            <span class="preview-badge-dot" aria-hidden="true"></span>
+            <span>A4 Paper Preview · Ready to export PDF</span>
+          </div>
+        </div>
+
       <section class="invoice-sheet theme-swiss" id="invoice-sheet" aria-label="Editable Document Sheet">
         <!-- Optional Ink Stamp -->
         <div class="doc-stamp" id="doc-stamp" hidden>PAID</div>
@@ -217,7 +284,7 @@ function renderPaperWorkspace(t) {
               <label id="lbl-due" for="due-date">${isPacking ? 'Ship Date' : 'Due Date'}</label>
               <input id="due-date" class="paper-inp" type="date" />
             </div>
-            <div class="meta-row">
+            <div class="meta-row meta-row-po" id="meta-row-po">
               <label id="lbl-po" for="po-number">${isPO ? 'Ref / Dept' : 'PO Number'}</label>
               <input id="po-number" class="paper-inp" type="text" placeholder="Optional" />
             </div>
@@ -350,7 +417,7 @@ function renderPaperWorkspace(t) {
                 <span class="tot-val" id="out-total">$0.00</span>
               </div>
 
-              <div class="tot-row">
+              <div class="tot-row tot-row-paid" id="row-paid">
                 <span id="lbl-paid">Amount Paid</span>
                 <div class="tot-input-wrap">
                   <span class="cur-sym">${esc(d.currency || '$')}</span>
@@ -380,6 +447,7 @@ function renderPaperWorkspace(t) {
           </div>
         </div>
       </section>
+      </div>
 
       <!-- Right: Sticky SaaS Action & Customization Sidebar -->
       <aside class="action-sidebar" aria-label="Document Controls">
@@ -505,7 +573,14 @@ function renderPaperWorkspace(t) {
       <button type="button" class="mbb-btn" id="mbb-download-btn">↓ Download PDF</button>
     </div>
 
-    <script id="template-defaults" type="application/json">${JSON.stringify({ id: t.id, mode, ...d })}</script>
+    <script id="template-defaults" type="application/json">${JSON.stringify({
+      id: t.id,
+      mode,
+      templateName: t.h1.replace(/^Free\s+/i, '').replace(/\s+Generator.*$/i, ''),
+      templateSlug: t.slug,
+      templateColor: t.color,
+      ...d,
+    })}</script>
   `;
 }
 
@@ -668,15 +743,15 @@ function buildHomeAndTemplates() {
   const homeBody = `
     <section class="editorial-hero" aria-label="InvoicePilot Editorial Introduction">
       <div class="eh-left">
-        <span class="eh-kicker">Independent Billing Suite · ${SITE.year}</span>
-        <h1>Send invoices that feel as <mark class="hl-butter">thoughtful</mark> as your work.</h1>
-        <p>Edit directly on the paper below—add your logo, handwritten signature, and PayPal/Stripe payment QR code, then export a crisp watermark-free PDF in seconds.</p>
-        <div class="eh-privacy-note">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-          <span><strong>Never uploaded to any server:</strong> Your client details, logo, signature &amp; invoice history stay 100% private on your own device.</span>
+        <div class="eh-left-top">
+          <span class="eh-kicker">Independent Billing Suite · ${SITE.year}</span>
+          <h1>Send invoices that feel as <mark class="hl-butter">thoughtful</mark> as your work.</h1>
+          <div class="eh-privacy-note">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            <span><strong>Never uploaded to any server:</strong> Your client details, logo, signature &amp; invoice history stay 100% private on your own device.</span>
+          </div>
         </div>
         <div class="eh-actions">
-          <a href="#invoice-sheet" class="eh-cta">Start Editing Below ↓</a>
           <div class="eh-mini-stats">
             <div class="eh-stat-free"><strong>$0</strong><span>100% Free Forever</span></div>
             <div class="eh-stat-item"><strong>12</strong><span>Doc Templates</span></div>
@@ -690,7 +765,7 @@ function buildHomeAndTemplates() {
           <img src="/assets/hero-founder.jpg?v=${BUILD_VER}" alt="Independent studio founder reviewing a clean paper invoice in morning sunlight" />
           <div class="eh-float-pill">
             <span class="eh-dot"></span>
-            <span>Invoice #014 · Paid <strong>$2,940</strong></span>
+            <span>Invoice #014 · <strong>$2,940</strong></span>
           </div>
           <div class="eh-float-butter">
             <strong>60s PDF</strong>
@@ -706,7 +781,7 @@ function buildHomeAndTemplates() {
     <!-- Warm Human Manifesto & Story Block (Gentiva Editorial Inspiration) -->
     <section class="editorial-manifesto">
       <blockquote>
-        Built for <mark class="hl-butter">independent studios</mark>, freelancers, and global sellers—so every invoice, quote, and receipt feels <mark class="hl-butter">effortless, private, and human.</mark>
+        Built for independent work—<mark class="hl-butter">effortless, private, and human.</mark>
       </blockquote>
 
       <div class="story-split">
@@ -714,16 +789,16 @@ function buildHomeAndTemplates() {
           <img src="/assets/studio-warmth.jpg?v=${BUILD_VER}" alt="Two small studio founders collaborating warmly over coffee and laptop" />
         </div>
         <div class="story-copy">
-          <h3>Crafted for real work, not bloated accounting software</h3>
-          <p>Skip mandatory signups, monthly paywalls, and ugly watermarks. InvoicePilot keeps your logo, handwritten signature, and client history right inside your browser—ready whenever a project wraps up.</p>
+          <h3>Zero bloat. Just clean billing.</h3>
+          <p>No signups, paywalls, or watermarks—your logo, signature, and history stay locally in your browser.</p>
           <div class="story-stats">
             <div class="story-stat-box">
               <strong>60 sec</strong>
-              <span>From blank sheet to signed vector PDF</span>
+              <span>Signed vector PDF</span>
             </div>
             <div class="story-stat-box">
               <strong>0 bytes</strong>
-              <span>Sent to any cloud server—100% private</span>
+              <span>Uploaded to servers</span>
             </div>
           </div>
         </div>
