@@ -719,6 +719,53 @@ function renderTemplateDirectory() {
   `;
 }
 
+function renderTemplateGuide(t) {
+  const byId = Object.fromEntries(TEMPLATES.map((item) => [item.id, item]));
+  const relatedTemplates = (t.relatedIds || [])
+    .map((id) => byId[id])
+    .filter(Boolean);
+  const fieldsHtml = (t.keyFields || [])
+    .map((item) => `<li>${esc(item)}</li>`)
+    .join('');
+
+  return `
+    <section class="seo-section doc-guide-section" aria-label="Document Checklist and Related Templates">
+      <div class="doc-guide-grid">
+        <div class="doc-guide-card">
+          <span class="doc-guide-eyebrow">${esc(t.category)} Document Guide</span>
+          <h2>When to Use a ${esc(t.shortName)} Template</h2>
+          <p class="doc-guide-desc">${esc(t.whenToUse || t.subtitle)}</p>
+          ${fieldsHtml ? `<h3>Key Fields Included</h3><ul class="doc-checklist">${fieldsHtml}</ul>` : ''}
+        </div>
+        <div class="doc-guide-card">
+          <span class="doc-guide-eyebrow">Connected Workflow</span>
+          <h2>Related Templates &amp; Tools</h2>
+          <p class="doc-guide-desc">Your saved logo, signature, and History follow you seamlessly across every InvoicePilot template.</p>
+          <div class="related-strip-list">
+            ${relatedTemplates
+              .map(
+                (rel) => `
+              <a class="related-strip-item" href="/${rel.slug}/">
+                <span><strong>${esc(rel.h1)}</strong><small>${esc(rel.badge)}</small></span>
+                <span aria-hidden="true">→</span>
+              </a>`
+              )
+              .join('')}
+            <a class="related-strip-item" href="/vat-rate-calculator/">
+              <span><strong>VAT / GST &amp; Hourly Rate Calculator</strong><small>Tax &amp; Pricing</small></span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a class="related-strip-item related-strip-all" href="/">
+              <span><strong>Browse All 12 Document Templates</strong><small>InvoicePilot Home</small></span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 function renderFaqs(t) {
   return `
     <section class="seo-section">
@@ -828,7 +875,7 @@ function buildHomeAndTemplates() {
     })
   );
 
-  // All 12 Template Pages
+  // All 12 Template Pages (each with unique guide, checklist, semantic links & rich Schema)
   TEMPLATES.forEach((t) => {
     const body = `
       <div class="page-head">
@@ -843,7 +890,7 @@ function buildHomeAndTemplates() {
         </div>
       </div>
       ${renderPaperWorkspace(t)}
-      ${renderTemplateDirectory(t.slug)}
+      ${renderTemplateGuide(t)}
       ${renderFaqs(t)}
     `;
     writeOut(
@@ -853,15 +900,34 @@ function buildHomeAndTemplates() {
         description: t.metaDescription,
         canonicalPath: `/${t.slug}/`,
         activeSlug: t.slug,
-        jsonLd: {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          mainEntity: t.faqs.map((f) => ({
-            '@type': 'Question',
-            name: f.q,
-            acceptedAnswer: { '@type': 'Answer', text: f.a },
-          })),
-        },
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebApplication',
+            name: t.h1,
+            url: `${SITE.domain}/${t.slug}/`,
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Web',
+            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'InvoicePilot Home', item: `${SITE.domain}/` },
+              { '@type': 'ListItem', position: 2, name: t.h1, item: `${SITE.domain}/${t.slug}/` },
+            ],
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'FAQPage',
+            mainEntity: t.faqs.map((f) => ({
+              '@type': 'Question',
+              name: f.q,
+              acceptedAnswer: { '@type': 'Answer', text: f.a },
+            })),
+          },
+        ],
         bodyHtml: body,
       })
     );
@@ -961,7 +1027,40 @@ function buildCalculatorsPage() {
       </section>
     </div>
 
-    ${renderTemplateDirectory('vat-rate-calculator')}
+    <section class="seo-section doc-guide-section">
+      <div class="doc-guide-grid">
+        <div class="doc-guide-card">
+          <span class="doc-guide-eyebrow">Tax &amp; Rate Formulas</span>
+          <h2>Add vs. Remove VAT / GST Explained</h2>
+          <p class="doc-guide-desc">To <strong>add VAT</strong> to a net price, multiply by <code>1 + rate</code> (e.g. £100 × 1.20 = £120). To <strong>remove VAT</strong> from a tax-inclusive total, divide by <code>1 + rate</code> (£120 ÷ 1.20 = £100 net, £20 tax).</p>
+          <h3>Common Regional Standard Rates</h3>
+          <ul class="doc-checklist">
+            <li>United Kingdom VAT: 20% standard (5% reduced)</li>
+            <li>Germany VAT (MwSt): 19% standard · France TVA: 20%</li>
+            <li>Australia GST: 10% · Canada federal GST: 5%</li>
+          </ul>
+        </div>
+        <div class="doc-guide-card">
+          <span class="doc-guide-eyebrow">Next Step</span>
+          <h2>Turn Your Rate into an Invoice</h2>
+          <p class="doc-guide-desc">Once you know your tax split or target hourly rate, open the matching template pre-configured for tax or time tracking.</p>
+          <div class="related-strip-list">
+            <a class="related-strip-item" href="/vat-invoice-generator/">
+              <span><strong>Free VAT / GST Tax Invoice Generator</strong><small>UK / EU / AU</small></span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a class="related-strip-item" href="/timesheet-invoice-generator/">
+              <span><strong>Hourly Timesheet &amp; Invoice Generator</strong><small>Auto Hours</small></span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a class="related-strip-item related-strip-all" href="/">
+              <span><strong>Browse All 12 Document Templates</strong><small>InvoicePilot Home</small></span>
+              <span aria-hidden="true">→</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
   `;
 
   writeOut(
@@ -972,6 +1071,25 @@ function buildCalculatorsPage() {
         'Add or remove VAT/GST/sales tax instantly and calculate your ideal freelance hourly and day rate based on annual income goals and billable hours.',
       canonicalPath: '/vat-rate-calculator/',
       activeSlug: 'vat-rate-calculator',
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'Free VAT / Sales Tax & Freelance Hourly Rate Calculator',
+          url: `${SITE.domain}/vat-rate-calculator/`,
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'Web',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'InvoicePilot Home', item: `${SITE.domain}/` },
+            { '@type': 'ListItem', position: 2, name: 'Tax & Rate Calculator', item: `${SITE.domain}/vat-rate-calculator/` },
+          ],
+        },
+      ],
       bodyHtml: body,
     })
   );

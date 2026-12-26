@@ -76,6 +76,11 @@
 
   trackPilot('page_view', true);
 
+  const activeNavLink = document.querySelector('.nav-links a.active');
+  if (activeNavLink && typeof activeNavLink.scrollIntoView === 'function') {
+    activeNavLink.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'auto' });
+  }
+
   // ==========================================
   // SILKY SCROLL-TRIGGERED REVEAL & ENTRANCE
   // ==========================================

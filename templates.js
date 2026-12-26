@@ -1,7 +1,7 @@
 const SITE = {
   name: 'InvoicePilot',
   tagline: 'Free 2026 Invoice, Quote, Receipt & Export Document Suite',
-    domain: 'https://freeinvoicepilot.com',
+  domain: 'https://freeinvoicepilot.com',
   year: 2026,
   description:
     'Create professional PDF invoices, quotes, payment receipts, commercial export invoices, purchase orders, timesheets, and packing slips in seconds. 100% free, zero signup, zero watermark, e-signature & payment QR built in.',
@@ -22,6 +22,14 @@ const TEMPLATES = [
       'Generate a clean freelance invoice PDF in seconds. Includes handwritten e-signature, PayPal/Stripe QR code, 3 themes, 6 languages, and local invoice history. 100% free.',
     h1: 'Free Freelance Invoice Generator',
     subtitle: 'Bill clients for design, development, writing, or consulting—with e-signature, payment QR code, and crisp vector PDF export.',
+    whenToUse: 'Use a Freelance Invoice after finishing a project milestone or delivering client work—whether for UI/UX design, web engineering, copywriting, or consulting.',
+    keyFields: [
+      'Your studio/legal name, email, and business address',
+      'Client company name and accounts payable contact',
+      'Unique sequential invoice number (e.g. INV-2026-014) and Net 14/30 due date',
+      'Clear milestone or hourly line items plus payment link / QR code',
+    ],
+    relatedIds: ['quote', 'timesheet', 'receipt'],
     defaults: {
       docTitle: 'INVOICE',
       docNumber: 'INV-2026-014',
@@ -64,6 +72,14 @@ const TEMPLATES = [
       'Build clean client quotes and project estimates with instant PDF export, e-signature approval, and 1-click conversion into a final invoice. Zero signup.',
     h1: 'Free Quote & Estimate Generator',
     subtitle: 'Send clear itemized project proposals and convert approved quotes into a formal invoice in one click.',
+    whenToUse: 'Send a Quote or Estimate before starting billable work so clients can review scope, unit pricing, discounts, and project validity dates up front.',
+    keyFields: [
+      'Clear ESTIMATE or QUOTE document title and quote reference (QUO-2026-042)',
+      'Validity window (e.g. valid for 30 days) and deposit terms',
+      'Itemized deliverables with quantities, rates, and applicable discounts',
+      '1-click Convert to Invoice action once approved by your client',
+    ],
+    relatedIds: ['freelance', 'proforma', 'consulting'],
     defaults: {
       docTitle: 'ESTIMATE',
       docNumber: 'QUO-2026-042',
@@ -87,6 +103,10 @@ const TEMPLATES = [
         q: 'How do I turn my quote into an invoice once the client approves?',
         a: 'Click "Convert to Invoice →" in the right sidebar. InvoicePilot automatically updates the document title to INVOICE and switches the numbering prefix while keeping all line items intact.',
       },
+      {
+        q: 'What is the difference between a quote and an estimate?',
+        a: 'An estimate gives a ballpark cost range before full scoping, while a quote commits to a fixed itemized price for a defined scope and validity period (commonly 15–30 days).',
+      },
     ],
   },
   {
@@ -103,6 +123,14 @@ const TEMPLATES = [
       'Generate a clean payment receipt PDF with an authentic PAID stamp, handwritten signature, and itemized payment breakdown for rent, services, or deposits.',
     h1: 'Free Payment Receipt Generator',
     subtitle: 'Issue instant proof-of-payment receipts with a crisp PAID ink stamp and signature for clients, tenants, or customers.',
+    whenToUse: 'Issue a Payment Receipt immediately after receiving rent, client retainers, deposits, or cash/ACH settlements as permanent proof of payment.',
+    keyFields: [
+      'Prominent PAID stamp and PAYMENT RECEIPT heading',
+      'Receipt number (REC-2026-108) and exact payment date',
+      'Amount Paid matched against Total so Balance Due shows $0.00 (or partial balance)',
+      'Payment method reference (ACH, wire, card, cash) and issuer signature',
+    ],
+    relatedIds: ['freelance', 'contractor', 'quote'],
     defaults: {
       docTitle: 'PAYMENT RECEIPT',
       docNumber: 'REC-2026-108',
@@ -125,6 +153,10 @@ const TEMPLATES = [
         q: 'Can I issue a partial payment receipt?',
         a: 'Yes. Enter the amount received in the "Amount Paid" field and InvoicePilot automatically calculates the remaining Balance Due.',
       },
+      {
+        q: 'When should I send a receipt instead of an invoice?',
+        a: 'Send an invoice to request payment before funds arrive, and send a payment receipt after payment is settled so your customer or tenant has proof of zero balance due.',
+      },
     ],
   },
   {
@@ -141,6 +173,14 @@ const TEMPLATES = [
       'Create a customs-ready 2026 Commercial Invoice PDF with HS codes, Country of Origin, Incoterms (FOB/CIF/DDP), packages, and gross weight for DHL, FedEx, and UPS.',
     h1: 'Commercial Invoice Generator (Export)',
     subtitle: 'Customs-ready international trade invoices with Incoterms, Country of Origin, HS tariff codes, package counts, and shipment weight.',
+    whenToUse: 'Required whenever shipping goods across international borders via DHL, FedEx, UPS, or ocean/air freight so customs authorities can assess duties.',
+    keyFields: [
+      'Exporter and Importer full legal addresses, phone numbers, and EORI / Tax ID',
+      'Incoterms (FOB, CIF, DDP), Country of Origin, and Reason for Export',
+      'Itemized HS tariff codes, unit values, quantities, and freight charges',
+      'Gross weight, carton/package count, and signed exporter declaration',
+    ],
+    relatedIds: ['proforma', 'packing', 'po'],
     defaults: {
       docTitle: 'COMMERCIAL INVOICE',
       docNumber: 'CI-2026-089',
@@ -169,6 +209,10 @@ const TEMPLATES = [
         q: 'What fields do DHL, FedEx, and UPS require on a Commercial Invoice?',
         a: 'Include exporter & importer details, invoice number/date, Incoterms (FOB/CIF/DDP), Country of Origin, reason for export, total weight/packages, itemized HS tariff codes, quantities, and customs values.',
       },
+      {
+        q: 'Do I still need a Packing Slip alongside a Commercial Invoice?',
+        a: 'Yes—customs uses the Commercial Invoice for tariff valuation, while warehouses and couriers use an unpriced Packing Slip to verify physical carton counts and SKU quantities.',
+      },
     ],
   },
   {
@@ -185,6 +229,14 @@ const TEMPLATES = [
       'Generate a free Proforma Invoice PDF for wholesale orders, upfront deposits, letters of credit, and international trade approvals. Zero login.',
     h1: 'Free Proforma Invoice Generator',
     subtitle: 'Send a formal preliminary bill of sale for wholesale deposits or import approvals—convertible to a final invoice in 1 click.',
+    whenToUse: 'Send a Proforma Invoice before manufacturing or dispatch so B2B buyers can approve MOQ pricing, open a Letter of Credit, or wire an upfront deposit.',
+    keyFields: [
+      'PROFORMA INVOICE heading clearly distinguishing it from a final tax invoice',
+      'Agreed Incoterms (e.g. FOB/EXW), Country of Origin, and estimated carton weight',
+      'MOQ quantities, unit wholesale prices, discounts, and freight estimates',
+      'Deposit schedule (e.g. 50% upfront, 50% before dispatch) and validity days',
+    ],
+    relatedIds: ['commercial', 'po', 'quote'],
     defaults: {
       docTitle: 'PROFORMA INVOICE',
       docNumber: 'PI-2026-031',
@@ -213,6 +265,10 @@ const TEMPLATES = [
         q: 'How is a Proforma Invoice different from a Commercial Invoice?',
         a: 'A Proforma Invoice is a preliminary quote/bill sent before production or shipment (often for deposit or import licensing), whereas a Commercial Invoice is the final customs & accounting document.',
       },
+      {
+        q: 'Can I convert a Proforma Invoice to a final Commercial Invoice later?',
+        a: 'Yes—open your saved Proforma from History or duplicate it, update the document title to COMMERCIAL INVOICE, and export the final shipping PDF in seconds.',
+      },
     ],
   },
   {
@@ -229,6 +285,14 @@ const TEMPLATES = [
       'Create a clean Purchase Order (PO) PDF for suppliers and vendors with PO number, shipping address, itemized SKUs, and approval signature. 100% free.',
     h1: 'Free Purchase Order Generator',
     subtitle: 'Authorize supplier purchases with clear item SKUs, delivery instructions, and an executive approval signature.',
+    whenToUse: 'Issue a Purchase Order (PO) to vendors or suppliers before goods ship to lock in unit pricing, SKUs, receiving dock instructions, and budget approval.',
+    keyFields: [
+      'Unique PO Number (PO-2026-309) to match against incoming vendor invoices',
+      'Buyer receiving warehouse address and vendor order contact',
+      'SKU codes, agreed unit prices, quantities, and freight terms',
+      'Authorized buyer approval signature and APPROVED stamp',
+    ],
+    relatedIds: ['packing', 'commercial', 'proforma'],
     defaults: {
       docTitle: 'PURCHASE ORDER',
       docNumber: 'PO-2026-309',
@@ -251,6 +315,10 @@ const TEMPLATES = [
         q: 'Why do businesses issue a Purchase Order before paying?',
         a: 'A Purchase Order creates a clear written record of agreed quantities, unit prices, and delivery terms so accounting can match the vendor invoice before releasing funds.',
       },
+      {
+        q: 'Who sends a Purchase Order—the buyer or the seller?',
+        a: 'The buyer sends a Purchase Order to authorize a purchase. Once fulfilled, the supplier references that PO number on their invoice and packing slip.',
+      },
     ],
   },
   {
@@ -267,6 +335,14 @@ const TEMPLATES = [
       'Log billable hours, calculate total hours and hourly rates automatically, and export a clean timesheet invoice PDF with e-signature. 100% free.',
     h1: 'Hourly Timesheet & Invoice Generator',
     subtitle: 'Track billable hours by date or sprint, auto-sum total hours worked, and export a clean client-ready timesheet invoice.',
+    whenToUse: 'Ideal for hourly engineers, designers, bookkeepers, and consultants billing weekly or bi-weekly sprints where clients verify logged hours alongside total payout.',
+    keyFields: [
+      'Timesheet period and task breakdown grouped by day or sprint',
+      'Decimal hours logged per task with automatic Total Hours sum',
+      'Consistent hourly rate and client PO or cost-center reference',
+      'Net payment terms (Wise, ACH, wire) and contractor signature',
+    ],
+    relatedIds: ['freelance', 'contractor', 'consulting'],
     defaults: {
       docTitle: 'TIMESHEET INVOICE',
       docNumber: 'TS-2026-019',
@@ -290,6 +366,10 @@ const TEMPLATES = [
         q: 'Does the timesheet automatically sum my total hours?',
         a: 'Yes! Every row quantity counts as hours worked and displays a live "Total Hours" summary directly above the financial totals.',
       },
+      {
+        q: 'Can I log half-hours or quarter-hours like 6.5 or 1.25?',
+        a: 'Yes—both quantity hours and hourly rates support decimal inputs so partial hours calculate accurately.',
+      },
     ],
   },
   {
@@ -306,6 +386,14 @@ const TEMPLATES = [
       'Create a clean, unpriced Packing Slip or Delivery Note PDF with SKU descriptions, Qty Ordered, Qty Shipped, and total weight for e-commerce fulfillment.',
     h1: 'Free Packing Slip Generator',
     subtitle: 'Print clean, unpriced warehouse packing slips showing ordered vs. shipped quantities and total carton weight.',
+    whenToUse: 'Place an unpriced Packing Slip inside every outgoing parcel or pallet so warehouse pickers and customers can verify every SKU without exposing wholesale pricing.',
+    keyFields: [
+      'Ship-from fulfillment warehouse and customer shipping address + order #',
+      'Itemized SKUs showing Qty Ordered vs. Qty Shipped (no dollar amounts)',
+      'Backorder notes or return/exchange instructions',
+      'Warehouse packer sign-off or inspection date',
+    ],
+    relatedIds: ['po', 'commercial', 'receipt'],
     defaults: {
       docTitle: 'PACKING SLIP',
       docNumber: 'PS-2026-512',
@@ -329,6 +417,10 @@ const TEMPLATES = [
         q: 'Why does a Packing Slip hide dollar prices?',
         a: 'Packing slips go inside the box for warehouse verification and gift recipients, so they show SKUs and quantities ordered vs. shipped without revealing wholesale or gift prices.',
       },
+      {
+        q: 'When should I include a Packing Slip vs an Invoice?',
+        a: 'Include a Packing Slip inside the physical shipment for item verification, and email or attach a Commercial or standard Invoice separately for accounting.',
+      },
     ],
   },
   {
@@ -345,6 +437,14 @@ const TEMPLATES = [
       'Create a compliant UK VAT, EU VAT, or Australian GST tax invoice PDF with VAT registration numbers, automatic 20%/19%/10% tax math, and instant download.',
     h1: 'Free VAT / GST Tax Invoice Generator',
     subtitle: 'Built for UK, EU, Australian, and Canadian businesses—auto-calculates VAT/GST and clearly lists Tax IDs.',
+    whenToUse: 'Required when VAT- or GST-registered businesses invoice domestic or B2B clients across the UK, EU, Australia, or Canada and must itemize net subtotal alongside tax.',
+    keyFields: [
+      'Supplier and client legal names, addresses, and VAT / GST registration numbers',
+      'Sequential tax invoice number, issue date, and currency (£, €, A$, C$)',
+      'Pre-tax line items with matching VAT/GST percentage (e.g. UK 20%, DE 19%, AU 10%)',
+      'Clear breakdown of Net Subtotal, Total Tax, and Gross Amount Payable',
+    ],
+    relatedIds: ['consulting', 'freelance', 'commercial'],
     defaults: {
       docTitle: 'VAT INVOICE',
       docNumber: 'VAT-2026-204',
@@ -367,6 +467,10 @@ const TEMPLATES = [
         q: 'What needs to appear on a compliant UK or EU VAT invoice?',
         a: 'Include your company name, address, VAT registration number, unique sequential invoice number, tax point/date, itemized net prices, VAT rate applied, total VAT amount, and gross total payable.',
       },
+      {
+        q: 'Can I switch currency symbols for UK £, EU €, or Australia $?',
+        a: 'Yes—use the Currency selector in the right panel to switch cleanly between GBP (£), EUR (€), USD ($), AUD (A$), CAD (C$), and more.',
+      },
     ],
   },
   {
@@ -383,6 +487,14 @@ const TEMPLATES = [
       'Generate a clean 1099 contractor or construction invoice PDF separating labor, materials, and job site notes. Zero signup, instant download.',
     h1: 'Independent Contractor Invoice Generator',
     subtitle: 'Itemize labor, materials, and site work cleanly for 1099 clients, builders, and homeowners.',
+    whenToUse: 'Built for tradespeople, electricians, plumbers, builders, and 1099 field contractors who separate billable labor hours, parts/materials, permit fees, and deposits.',
+    keyFields: [
+      'Contractor business name, trade license number, and job site reference',
+      'Separate line items for labor hours, hardware/materials, and permits',
+      'Deposit credited in Amount Paid so Remaining Balance Due is unmistakable',
+      'Clear sign-off or completion inspection terms',
+    ],
+    relatedIds: ['quote', 'timesheet', 'receipt'],
     defaults: {
       docTitle: 'CONTRACTOR INVOICE',
       docNumber: 'CON-2026-067',
@@ -406,6 +518,10 @@ const TEMPLATES = [
         q: 'Can I deduct a deposit already paid by the homeowner?',
         a: 'Yes! Enter the deposit in "Amount Paid" and the invoice shows both the total job cost and the exact Balance Due.',
       },
+      {
+        q: 'Should contractors separate labor and materials on an invoice?',
+        a: 'Yes—listing labor and parts on separate lines builds trust with homeowners and general contractors and helps where materials are taxed differently from labor.',
+      },
     ],
   },
   {
@@ -422,6 +538,14 @@ const TEMPLATES = [
       'Create a polished creator invoice PDF for TikTok, Instagram Reels, YouTube sponsorships, UGC video bundles, and paid whitelisting usage rights.',
     h1: 'UGC & Brand Sponsorship Invoice',
     subtitle: 'Bill brands cleanly for TikTok/Reels deliverables, raw footage, and 90-day paid ad usage rights.',
+    whenToUse: 'Designed for UGC creators, photographers, and social influencers invoicing brand sponsors for video deliverables, alternate hooks, and time-boxed ad usage licensing.',
+    keyFields: [
+      'Creator LLC/individual details and brand campaign name',
+      'Deliverables breakdown (e.g. 9:16 Reels, raw footage, hook variations)',
+      'Explicit paid ad / whitelisting usage rights term (30 / 90 days)',
+      'Net 15/30 payout details or PayPal/Stripe QR link',
+    ],
+    relatedIds: ['freelance', 'quote', 'consulting'],
     defaults: {
       docTitle: 'CREATOR INVOICE',
       docNumber: 'UGC-2026-022',
@@ -445,6 +569,10 @@ const TEMPLATES = [
         q: 'Should creators separate production fees from usage rights on an invoice?',
         a: 'Yes! Listing deliverables and paid ad usage rights (e.g., 30/90 days) as separate line items protects your licensing terms and makes renewal billing easy.',
       },
+      {
+        q: 'Can I add a rush fee or agency discount on a creator invoice?',
+        a: 'Yes—add rush deliverables as a separate line item or toggle "+ Discount" in the totals section for bundled package pricing.',
+      },
     ],
   },
   {
@@ -461,6 +589,14 @@ const TEMPLATES = [
       'Create an executive consulting or agency monthly retainer invoice PDF with clean Swiss typography, e-signature, and payment QR link.',
     h1: 'Consulting & Retainer Invoice Generator',
     subtitle: 'Executive-grade monthly retainer and strategy billing built for advisors, agencies, and fractional leaders.',
+    whenToUse: 'Use for recurring advisory retainers, fractional executive engagements, and strategy workshops where clean typography and clear wire/ACH instructions matter.',
+    keyFields: [
+      'Advisory firm header, billing email, and client executive attention line',
+      'Monthly retainer scope and any ad-hoc strategy workshops',
+      'Saved company profile & authorized signature for recurring monthly reuse',
+      'ACH / SWIFT wire memo instructions and invoice reference number',
+    ],
+    relatedIds: ['freelance', 'vat', 'quote'],
     defaults: {
       docTitle: 'INVOICE',
       docNumber: 'ADV-2026-009',
@@ -482,6 +618,10 @@ const TEMPLATES = [
       {
         q: 'Can I save my consulting firm details so I never retype them?',
         a: 'Yes—click "Save My Company Info" in the right panel to persist your logo, company address, signature, and wire instructions locally.',
+      },
+      {
+        q: 'How can I duplicate last month’s retainer invoice quickly?',
+        a: 'Click "Save Draft" once, then open History anytime and click "Duplicate" on last month’s invoice to update only the date and invoice number.',
       },
     ],
   },
