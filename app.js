@@ -3,6 +3,80 @@
   const HISTORY_KEY = 'invoicepilot_history_v2';
 
   // ==========================================
+  // PRIVACY-FIRST ANONYMOUS TELEMETRY (ZERO COOKIE)
+  // ==========================================
+  const TELEMETRY_URL = 'https://m.freeinvoicepilot.com/collect';
+  const SENT_EVENTS = new Set();
+  const TRACK_TIMERS = {};
+
+  function getSessionUtm() {
+    const empty = { utm_source: '', utm_medium: '', utm_campaign: '' };
+    try {
+      const qs = new URLSearchParams(window.location.search || '');
+      const s = (qs.get('utm_source') || '').trim().slice(0, 48);
+      const m = (qs.get('utm_medium') || '').trim().slice(0, 48);
+      const c = (qs.get('utm_campaign') || '').trim().slice(0, 64);
+      if (s || m || c) {
+        const obj = { utm_source: s, utm_medium: m, utm_campaign: c };
+        sessionStorage.setItem('_pf_utm', JSON.stringify(obj));
+        return obj;
+      }
+      const cached = sessionStorage.getItem('_pf_utm');
+      if (cached) {
+        const p = JSON.parse(cached);
+        if (p && typeof p === 'object') {
+          return {
+            utm_source: p.utm_source || '',
+            utm_medium: p.utm_medium || '',
+            utm_campaign: p.utm_campaign || '',
+          };
+        }
+      }
+    } catch {}
+    return empty;
+  }
+
+  function trackPilot(eventName, once = true) {
+    if (once && SENT_EVENTS.has(eventName)) return;
+    const host = (window.location && window.location.hostname) || '';
+    const isProd = host === 'freeinvoicepilot.com' || host.endsWith('.freeinvoicepilot.com');
+    const isDebug = (window.location && window.location.search || '').includes('debug_telemetry=1');
+    if (!isProd && !isDebug) return;
+    if (once) SENT_EVENTS.add(eventName);
+    const utm = getSessionUtm();
+    const payload = {
+      site: 'invoicepilot',
+      path: (window.location && window.location.pathname) || '/',
+      event: eventName,
+      utm_source: utm.utm_source,
+      utm_medium: utm.utm_medium,
+      utm_campaign: utm.utm_campaign,
+      ref: document.referrer || '',
+    };
+    if (isDebug && !isProd) {
+      window.__pilotTelemetryLog = window.__pilotTelemetryLog || [];
+      window.__pilotTelemetryLog.push(payload);
+      return;
+    }
+    try {
+      const body = JSON.stringify(payload);
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(TELEMETRY_URL, new Blob([body], { type: 'text/plain' }));
+      } else {
+        fetch(TELEMETRY_URL, { method: 'POST', body, keepalive: true, mode: 'cors' }).catch(() => {});
+      }
+    } catch {}
+  }
+
+  function schedulePilotTrack(eventName, delayMs = 1600) {
+    if (SENT_EVENTS.has(eventName)) return;
+    clearTimeout(TRACK_TIMERS[eventName]);
+    TRACK_TIMERS[eventName] = setTimeout(() => trackPilot(eventName, true), delayMs);
+  }
+
+  trackPilot('page_view', true);
+
+  // ==========================================
   // SILKY SCROLL-TRIGGERED REVEAL & ENTRANCE
   // ==========================================
   function initEditorialMotion() {
@@ -154,6 +228,7 @@
         btn.classList.add('active');
         vatRateEl.value = btn.dataset.rate;
         calcVat();
+        schedulePilotTrack('calc_used');
       });
     });
     document.querySelectorAll('[data-vatmode]').forEach((btn) => {
@@ -162,9 +237,13 @@
         btn.classList.add('active');
         vatMode = btn.dataset.vatmode;
         calcVat();
+        schedulePilotTrack('calc_used');
       });
     });
-    [vatAmountEl, vatRateEl].forEach((el) => el.addEventListener('input', calcVat));
+    [vatAmountEl, vatRateEl].forEach((el) => el.addEventListener('input', () => {
+      calcVat();
+      schedulePilotTrack('calc_used');
+    }));
     calcVat();
 
     const hrInc = document.getElementById('hr-income');
@@ -182,7 +261,10 @@
       document.getElementById('hr-out-day').textContent = `$${Math.round(day).toLocaleString('en-US')} / day`;
       document.getElementById('hr-out-month').textContent = `$${Math.round(monthly).toLocaleString('en-US')} / mo`;
     }
-    [hrInc, hrExp, hrHrs, hrWks].forEach((el) => el.addEventListener('input', calcHourly));
+    [hrInc, hrExp, hrHrs, hrWks].forEach((el) => el.addEventListener('input', () => {
+      calcHourly();
+      schedulePilotTrack('calc_used');
+    }));
     calcHourly();
   }
 
@@ -836,6 +918,7 @@
       const hist = loadHistory().filter((x) => x.docNumber !== snap.docNumber && x.id !== activeDraftId);
       hist.unshift(snap);
       saveHistory(hist);
+      trackPilot('draft_saved', false);
       activeDraftId = snap.id;
       activeDraftDocNumber = snap.docNumber;
       setDraftStatus(`Editing saved draft #${snap.docNumber}`, false);
@@ -1384,6 +1467,7 @@
   // DOWNLOAD VECTOR PDF (CLEAN PRINT)
   // ==========================================
   function triggerPrint() {
+    trackPilot('pdf_exported', false);
     const oldTitle = document.title;
     document.title = `${docTitleEl.value || 'Document'}-${docNumEl.value || '001'}`.replace(/\s+/g, '-');
     window.print();
@@ -1696,6 +1780,7 @@
     });
 
     if (animate && wasPreview !== isPreview) {
+      if (isPreview) trackPilot('preview_toggled', true);
       sheet.classList.remove('anim-to-preview', 'anim-to-edit');
       void sheet.offsetWidth;
       const cls = isPreview ? 'anim-to-preview' : 'anim-to-edit';
@@ -1826,6 +1911,7 @@
   sheet.addEventListener('input', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
       hasUserEdits = true;
+      schedulePilotTrack('invoice_edited', 1800);
       if (sampleStatusEl && (sampleStatusEl.textContent === 'Sample data prefilled' || sampleStatusEl.textContent.startsWith('Blank invoice'))) {
         sampleStatusEl.textContent = 'Editing draft · auto-calculated locally';
       }
